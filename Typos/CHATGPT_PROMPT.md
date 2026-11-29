@@ -43,6 +43,8 @@ SHA-256, corrections workbook path, and JSON job-record path. Clean up only the
 temporary downloaded program folder; preserve all generated job and report files.
 ```
 
-The generated files are placed under `typo_checks` beside the open InDesign
-document. No input Excel workbook needs to be downloaded from GitHub; the verified
-InDesign exporter creates it during the run.
+The managed launcher writes generated files under the Typos project's
+`typo_checks\<run-id>` folder. `TYPO_CHECKS_ROOT` overrides that location; without
+it, standalone runs keep the default beside-the-open-InDesign-document folder. No
+input Excel workbook needs to be downloaded from GitHub; the verified InDesign
+exporter creates it during the run.

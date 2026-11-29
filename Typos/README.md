@@ -78,8 +78,9 @@ run it:
 - records the release tag, commit SHA, and downloaded archive SHA-256 in the job.
 
 If the latest release cannot be resolved or changes during preparation, the run
-stops. Only the temporary program download is removed afterward. The generated
-job and report files remain under this folder beside the open document:
+stops. Only the temporary program download is removed afterward. The managed
+launcher writes generated job and report files to the Typos project's own
+`typo_checks` folder:
 
 ```text
 typo_checks\<run-id>\
@@ -87,6 +88,11 @@ typo_checks\<run-id>\
   reports\content_export_corrections.xlsx
   reports\content_export_corrections.xlsx.job.json
 ```
+
+`TYPO_CHECKS_ROOT` overrides that location. Without it, standalone runs keep the
+default `typo_checks\<run-id>` folder beside the open InDesign document. The
+launcher runs the latest GitHub release, so the new location takes effect once a
+release containing this change is published.
 
 No Excel input file is stored in or downloaded from GitHub. The bundled, hash-
 verified InDesign exporter creates `content_export.xlsx` locally from the open

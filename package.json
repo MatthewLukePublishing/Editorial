@@ -1,6 +1,6 @@
 {
   "name": "@matthew-luke-publishing/editorial",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Shared book standards database, proofreading and translation tools.",
   "engines": { "node": ">=24" },

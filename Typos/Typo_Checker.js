@@ -100996,9 +100996,14 @@ if (-not $jobConfig.typoExportRun -or -not [string]$jobConfig.typoExportRun.sour
     throw 'The isolated job is missing its typo-export provenance.'
 }
 $sourceJobPath = [IO.Path]::GetFullPath([string]$jobConfig.typoExportRun.sourceTranslationJobPath).TrimEnd('\\') + '\\'
-$expectedRunRoot = $sourceJobPath + 'typo_checks\\'
+$recordedRunRoot = $jobConfig.typoExportRun.runRoot
+$expectedRunRoot = if ($recordedRunRoot) {
+    [IO.Path]::GetFullPath([string]$recordedRunRoot).TrimEnd('\\') + '\\'
+} else {
+    $sourceJobPath + 'typo_checks\\'
+}
 if (-not ($resolvedJob.TrimEnd('\\') + '\\').StartsWith($expectedRunRoot, [StringComparison]::OrdinalIgnoreCase)) {
-    throw "The isolated typo job is outside its source job's typo_checks boundary: $resolvedJob"
+    throw "The isolated typo job is outside its typo run root boundary: $resolvedJob"
 }
 
 $mutex = [Threading.Mutex]::new($false, 'Global\\PublishingStep2InDesignTranslation')
@@ -101332,6 +101337,20 @@ function newRunId() {
   const timestamp = (/* @__PURE__ */ new Date()).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
   return `typo_export_${timestamp}_${crypto4.randomBytes(4).toString("hex")}`;
 }
+function resolveTypoChecksRunRoot(defaultParent) {
+  const configuredRoot = process.env.TYPO_CHECKS_ROOT;
+  if (typeof configuredRoot === "string" && configuredRoot !== "") {
+    if (!path.isAbsolute(configuredRoot)) {
+      throw new Error(`TYPO_CHECKS_ROOT must be an absolute path: ${configuredRoot}`);
+    }
+    const resolvedRoot = path.resolve(configuredRoot);
+    assertOutsideArchive(resolvedRoot, "typo checks run root");
+    return resolvedRoot;
+  }
+  const defaultRoot = path.join(defaultParent, "typo_checks");
+  assertOutsideArchive(defaultRoot, "typo checks run root");
+  return defaultRoot;
+}
 function prepareRuntimeExporter(exporter, runId, runActiveJobPath) {
   const approvedBytes = fs.readFileSync(exporter.path);
   const approvedHash = crypto4.createHash("sha256").update(approvedBytes).digest("hex").toUpperCase();
@@ -101400,7 +101419,8 @@ function createIsolatedExportJob() {
   assertOutsideArchive(textFolderPath, "InDesign Text folder");
   const runId = newRunId();
   const jobId = `${sourceJobId}_${runId}`;
-  const jobPath = path.join(sourceJobPath, "typo_checks", runId);
+  const runRoot = resolveTypoChecksRunRoot(sourceJobPath);
+  const jobPath = path.join(runRoot, runId);
   const manifestPath = path.join(jobPath, "job_manifest.json");
   const workbookPath = path.join(jobPath, "input", INDESIGN_EXPORT_FILENAME);
   const reportsDir = path.join(jobPath, "reports");
@@ -101425,6 +101445,7 @@ function createIsolatedExportJob() {
       mode: "translation_job",
       sourceTranslationJobId: sourceJobId,
       sourceTranslationJobPath: sourceJobPath,
+      runRoot,
       sourceTranslationJobConfigSha256: sha256File(sourceJobConfigPath),
       approvedExporterPath: exporter.path,
       approvedExporterSha256: exporter.sha256,
@@ -101473,7 +101494,8 @@ function createOpenDocumentExportJob(documentFilePath) {
   const pathDigest = crypto4.createHash("sha256").update(normalizedPath(documentPath)).digest("hex").slice(0, 16);
   const sourceJobId = `open_document_${pathDigest}`;
   const jobId = `${sourceJobId}_${runId}`;
-  const jobPath = path.join(documentDirectory, "typo_checks", runId);
+  const runRoot = resolveTypoChecksRunRoot(documentDirectory);
+  const jobPath = path.join(runRoot, runId);
   const manifestPath = path.join(jobPath, "job_manifest.json");
   const workbookPath = path.join(jobPath, "input", INDESIGN_EXPORT_FILENAME);
   const reportsDir = path.join(jobPath, "reports");
@@ -102186,6 +102208,9 @@ async function runSelfTest() {
   const workbookPath = path.join(os.tmpdir(), `typo-checker-selftest-${process.pid}.xlsx`);
   const openDocumentRoot = fs.mkdtempSync(path.join(os.tmpdir(), "typo-checker-open-selftest-"));
   let openDocumentJob = null;
+  let configuredRootJob = null;
+  let configuredTypoChecksRoot = null;
+  const previousTypoChecksRoot = process.env.TYPO_CHECKS_ROOT;
   try {
     for (const embeddedPath of [controllerPath, discoveryPath]) {
       const escapedEmbeddedPath = embeddedPath.replace(/'/g, "''");
@@ -102239,6 +102264,27 @@ async function runSelfTest() {
     if (openDocumentJob.mode !== "open_document" || openDocumentConfig.typoExportRun?.mode !== "open_document" || openDocumentPointer.jobId !== openDocumentJob.jobId || normalizedPath(path.dirname(path.dirname(openDocumentJob.jobPath))) !== normalizedPath(openDocumentRoot)) {
       throw new Error("Open-document isolated-job self-test failed.");
     }
+    const defaultTypoChecksRoot = path.join(openDocumentRoot, "typo_checks");
+    const defaultRunEntries = fs.readdirSync(defaultTypoChecksRoot).sort();
+    configuredTypoChecksRoot = fs.mkdtempSync(path.join(os.tmpdir(), "typo-checker-root-selftest-"));
+    process.env.TYPO_CHECKS_ROOT = configuredTypoChecksRoot;
+    configuredRootJob = createOpenDocumentExportJob(fakeDocumentPath);
+    if (configuredRootJob.mode !== "open_document" ||
+        normalizedPath(path.dirname(configuredRootJob.jobPath)) !== normalizedPath(configuredTypoChecksRoot) ||
+        JSON.stringify(fs.readdirSync(defaultTypoChecksRoot).sort()) !== JSON.stringify(defaultRunEntries)) {
+      throw new Error("TYPO_CHECKS_ROOT acceptance self-test failed.");
+    }
+    process.env.TYPO_CHECKS_ROOT = "relative-typo-checks";
+    let relativeTypoChecksRootRejected = false;
+    try {
+      createOpenDocumentExportJob(fakeDocumentPath);
+    } catch (error) {
+      relativeTypoChecksRootRejected = /TYPO_CHECKS_ROOT must be an absolute path/i.test(String(error?.message || error));
+    }
+    if (!relativeTypoChecksRootRejected) {
+      throw new Error("Relative TYPO_CHECKS_ROOT rejection self-test failed.");
+    }
+    process.env.TYPO_CHECKS_ROOT = configuredTypoChecksRoot;
     await writeMatrixNoHeaders(workbookPath, "self_test", [
       ["Original content", "Corrected content", "Rechecked result"],
       ["teh", "the", "Corrected spelling."]
@@ -102367,12 +102413,21 @@ async function runSelfTest() {
       atomicArtifactWrites: true,
       boundedCodexExecution: true,
       worksheetNameSanitized: safeWorksheetName("A very long / invalid worksheet name that exceeds Excel limits").length <= 31,
-      worksheetSuffixPreserved: resultWorksheetName("1234567890123456789012345678901", "_colA").endsWith("_colA")
+      worksheetSuffixPreserved: resultWorksheetName("1234567890123456789012345678901", "_colA").endsWith("_colA"),
+      typoChecksRootOverride: true,
+      relativeTypoChecksRootRejected: true
     }, null, 2));
   } finally {
+    if (typeof previousTypoChecksRoot === "string") {
+      process.env.TYPO_CHECKS_ROOT = previousTypoChecksRoot;
+    } else {
+      delete process.env.TYPO_CHECKS_ROOT;
+    }
     removeEmbeddedInDesignController(controllerPath);
     removeEmbeddedOpenDocumentDiscovery(discoveryPath);
     removeRuntimeExporter(openDocumentJob?.runtimeExporterPath);
+    removeRuntimeExporter(configuredRootJob?.runtimeExporterPath);
+    if (configuredTypoChecksRoot) safelyRemoveTempDirectory(configuredTypoChecksRoot);
     if (fs.existsSync(workbookPath)) fs.unlinkSync(workbookPath);
     safelyRemoveTempDirectory(openDocumentRoot);
   }

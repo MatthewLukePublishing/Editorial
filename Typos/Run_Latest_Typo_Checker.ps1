@@ -277,6 +277,7 @@ $environmentNames = @(
     'OUTPUT_XLSX',
     'SHEET_NAME',
     'ROW_LIMIT'
+    'TYPO_CHECKS_ROOT'
     'BOOK_STANDARDS_HOME'
 )
 
@@ -317,6 +318,7 @@ try {
         [Environment]::SetEnvironmentVariable($name, $null, 'Process')
     }
     [Environment]::SetEnvironmentVariable('ROW_LIMIT', '0', 'Process')
+    [Environment]::SetEnvironmentVariable('TYPO_CHECKS_ROOT', $null, 'Process')
 
     Write-Host 'Running the release offline self-test (no InDesign or Codex call)...'
     [Environment]::SetEnvironmentVariable('TYPO_CHECKER_SELF_TEST', 'true', 'Process')
@@ -332,6 +334,9 @@ try {
 
     Write-Host "Release archive SHA-256: $archiveSha256"
     Write-Host "Starting the exact latest release for language '$($Language.Trim())'."
+    $typoChecksRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot 'typo_checks'))
+    [void](New-Item -ItemType Directory -Path $typoChecksRoot -Force)
+    [Environment]::SetEnvironmentVariable('TYPO_CHECKS_ROOT', $typoChecksRoot, 'Process')
     & $node (Join-Path $sourceRoot 'Typo_Checker.js')
     $checkerExit = $LASTEXITCODE
     if ($checkerExit -ne 0) { throw "Typo Checker failed with exit code $checkerExit." }
