@@ -465,8 +465,13 @@
     return name.slice(-5) === ".icml" || name.slice(-4) === ".icm";
   }
 
+  // New asset names normalize numeric pages; legacy Page_<digits> values stay unchanged.
   function pageFromFilename(filename) {
-    var m = String(filename || "").match(/Page_(\d+)/i);
+    var name = String(filename || "");
+    var base = name.replace(/\.icml$/i, "");
+    var renamed = base.match(/^[A-Z0-9]+_[A-Za-z]+(?:_Field)?_P(B|[A-Za-z0-9]+)_[0-9]{2,}(?:_Image[0-9]+)?(?:_.*)?$/);
+    if (renamed) return /^[0-9]+$/.test(renamed[1]) ? String(Number(renamed[1])) : "";
+    var m = name.match(/Page_(\d+)/i);
     return m ? m[1] : "";
   }
 

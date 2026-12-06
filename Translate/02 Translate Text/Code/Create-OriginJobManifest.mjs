@@ -11,7 +11,7 @@ import { fnv1a32Utf16 } from "./ContentFingerprint.mjs";
 import { normalizeContentId } from "./ContentIds.mjs";
 import { buildContentGroups } from "./ContentGroups.mjs";
 import { isStrictlyInside, pathsEqual } from "./PathSafety.mjs";
-import { isProductionJobLocation } from "./SourcePackage.mjs";
+import { isProductionJobLocation, pageFromIcmlName } from "./SourcePackage.mjs";
 import { CONTENT_EXPORT_HEADERS, assertLiteralXlsxWorkbook, firstPopulatedExtraCell } from "./WorkbookContract.mjs";
 
 const { writeJsonAtomicSync } = atomicFiles;
@@ -46,7 +46,7 @@ function collectFiles(root) {
 }
 
 function pageFromFilename(filename) {
-  return String(filename).match(/Page_(\d+)/i)?.[1] || "";
+  return pageFromIcmlName(filename);
 }
 
 const cli = parseArgs(process.argv.slice(2));

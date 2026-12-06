@@ -235,6 +235,11 @@ used; keep a failed package for diagnosis until recovery is resolved. Preparatio
 also rejects a package if the original English document has since changed, and
 records immutable source provenance in the new job.
 
+FPST story ICMLs were renamed on 2026-12-01 (`Page_<n>_...` became
+`FPST_<Language>_P<nnn>_<nn>[_Image<n>].icml`). Export a fresh FPST source
+package before the next FPST job: jobs and packages copied before the rename
+keep the old local names and will not relink. Page order reads both name forms.
+
 Model discovery accepts the live service's dotted minimum-client-version string
 as well as older tuple metadata, while strictly rejecting malformed or newer
 requirements. Updating the official Codex client does not install a model:

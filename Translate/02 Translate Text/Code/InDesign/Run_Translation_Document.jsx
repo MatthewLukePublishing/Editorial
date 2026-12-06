@@ -220,6 +220,7 @@
     var uniqueLinks = {};
     var matched = 0;
     var pageNamed = 0;
+    var assetNamed = 0;
     var unmatched = [];
     var samples = [];
     for (var linkIndex = 0; linkIndex < links.length; linkIndex++) {
@@ -229,6 +230,7 @@
       if (localByName[linkKey]) matched++;
       else if (unmatched.length < 20) unmatched.push(linkName);
       if (/^Page_\d+_/i.test(linkName)) pageNamed++;
+      else if (/^[A-Z0-9]+_[A-Za-z]+(?:_Field)?_P(?:B|[A-Za-z0-9]+)_[0-9]{2,}(?:_Image[0-9]+)?(?:_.*)?\.icml$/.test(linkName)) assetNamed++;
       if (samples.length < 20) {
         var linkPath = "";
         try { linkPath = String(links[linkIndex].filePath || ""); } catch (_) { linkPath = ""; }
@@ -243,6 +245,7 @@
       "|localIcml=" + localFiles.length +
       "|matchedLinks=" + matched +
       "|pageNamedLinks=" + pageNamed +
+      "|assetNamedLinks=" + assetNamed +
       "|unmatched=" + unmatched.join(";") +
       "|samples=" + samples.join(";");
   }

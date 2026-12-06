@@ -81,6 +81,17 @@ export function verifySourcePackage(root) {
   return record;
 }
 
+// Page number of an exported story ICML, as a decimal string ("" when the name carries none).
+// Accepts the asset-rename form <CODE>_<Language>[_Field]_P<page>_<nn>[_Image<n>][_<source>].icml
+// (Products AssetRenameCore; P012 -> "12"; PB pasteboard and non-numeric page names -> "")
+// and the legacy Page_<n>_... form. Unparsed names sort after every numbered page.
+const ASSET_RENAMED_ICML = /^[A-Z0-9]+_[A-Za-z]+(?:_Field)?_P(B|[A-Za-z0-9]+)_[0-9]{2,}(?:_Image[0-9]+)?(?:_.*)?$/;
+export function pageFromIcmlName(fileName) {
+  const base = String(fileName).replace(/\.icml$/i, "");
+  const renamed = ASSET_RENAMED_ICML.exec(base);
+  if (renamed) return /^[0-9]+$/.test(renamed[1]) ? String(Number(renamed[1])) : "";
+  return String(fileName).match(/Page_(\d+)/i)?.[1] || "";
+}
 export function isProductionJobLocation(job, workspace, centralJobs) {
   return isStrictlyInside(job, workspace) || isStrictlyInside(job, centralJobs);
 }

@@ -5,7 +5,7 @@ import AdmZip from "adm-zip";
 import XLSX, { restoreLiteralCells } from "../../Code/SheetJsNode.mjs";
 import atomicFiles from "../../Code/AtomicFiles.cjs";
 import { CONTENT_EXPORT_HEADERS, assertLiteralXlsxWorkbook } from "./WorkbookContract.mjs";
-import { indexIcml, sha256, verifySourcePackage } from "./SourcePackage.mjs";
+import { indexIcml, pageFromIcmlName, sha256, verifySourcePackage } from "./SourcePackage.mjs";
 
 const root = path.resolve(process.argv[2] || "");
 if (!process.argv[2]) throw new Error("Supply the exported source package directory.");
@@ -15,7 +15,7 @@ if (record.status !== "exported" || record.schemaVersion !== 1) throw new Error(
 if (sha256(record.originalDocument) !== record.originalDocumentSha256) throw new Error("Original source changed during export.");
 const textRoot = path.join(root, "Text");
 const files = fs.readdirSync(textRoot).filter(name => /\.icml$/i.test(name)).sort((a, b) => {
-  const page = name => Number(name.match(/Page_(\d+)/)?.[1] || 999999);
+  const page = name => Number(pageFromIcmlName(name) || 999999);
   return page(a) - page(b) || a.localeCompare(b);
 });
 if (files.length !== record.storyCount || !files.length || files.length > 5000) throw new Error("Exported story count mismatch.");
